@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import { useId, type ReactElement } from "react";
 
 import { useReservations } from "../hooks/use-reservations.ts";
 import type { Reservation } from "../types/api.ts";
@@ -18,10 +18,13 @@ const formatDateTime = (isoValue: string): string => {
 const UserReservations = ({ userId, refreshKey }: UserReservationsProps): ReactElement => {
   const { reservations, isLoading, error, cancellingId, cancelError, reload, cancel } =
     useReservations(userId, refreshKey);
+  const headingId: string = useId();
 
   return (
-    <section className={styles["section"]} aria-busy={isLoading}>
-      <h2 className={styles["heading"]}>My bookings</h2>
+    <section className={styles["section"]} aria-busy={isLoading} aria-labelledby={headingId}>
+      <h2 id={headingId} className={styles["heading"]}>
+        My bookings
+      </h2>
 
       {error !== null && (
         <div className={styles["feedback"]}>

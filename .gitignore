@@ -7,3 +7,6 @@ coverage/
 build/
 *.map
 *.tsbuildinfo
+test-results/
+playwright-report/
+blob-report/

@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false
+  },
+  "include": ["e2e/**/*.ts", "playwright.config.ts", "src/types/**/*.ts"],
+  "exclude": ["node_modules", "dist"]
+}
