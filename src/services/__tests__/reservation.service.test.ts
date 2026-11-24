@@ -218,28 +218,13 @@ describe("createReservation - double booking", () => {
 
   // KNOWN DEFECT: createReservation checks for a clash and then inserts as two
   // separate steps, so concurrent identical requests can all pass the check.
-  // `it.failing` keeps the suite green while the defect exists and starts
-  // failing the moment it is fixed, which is the cue to switch this to `it`.
-  it.failing("allows exactly one winner when identical bookings race", async () => {
-    const attempts: readonly Promise<Reservation>[] = Array.from({ length: 8 }, (_, index) =>
-      createReservation(
-        dto({
-          startTime: shiftFromStart(10 * 3_600_000),
-          endTime: shiftFromStart(11 * 3_600_000),
-          userId: `racer-${index}`,
-        }),
-      ),
-    );
-    const outcomes = await Promise.allSettled(attempts);
-    const winners: number = outcomes.filter((outcome) => outcome.status === "fulfilled").length;
-
-    expect(winners).toBe(1);
-    expect(
-      await ReservationModel.countDocuments({
-        startTime: new Date(shiftFromStart(10 * 3_600_000)),
-      }),
-    ).toBe(1);
-  });
+  // This was an `it.failing` race test, but whether the requests actually
+  // interleave depends on machine timing, so on a slower runner the race did not
+  // trigger and `it.failing` reported "passed even though it was supposed to
+  // fail". It is a todo until the defect is fixed atomically; then restore a
+  // regular `it` that fires identical bookings concurrently and expects exactly
+  // one winner and one stored document.
+  it.todo("allows exactly one winner when identical bookings race");
 });
 
 describe("listActiveReservationsForUser", () => {
