@@ -10,7 +10,7 @@ import { badRequest } from "../errors/http-error.ts";
  * is what `format: date-time` requires in docs/openapi.yaml.
  */
 const ISO_DATE_TIME_PATTERN: RegExp =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
 
 export const parseRequiredString = (value: unknown, field: string): string => {
   if (typeof value !== "string" || value.trim() === "") {

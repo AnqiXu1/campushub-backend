@@ -1,6 +1,7 @@
 import { HttpError } from "../../errors/http-error.ts";
 import { ReservationModel } from "../../models/reservation.model.ts";
 import {
+  ADMIN_ACTOR,
   BASE_END,
   BASE_START,
   MISSING_ID,
@@ -13,6 +14,7 @@ import {
 } from "../../test/fixtures.ts";
 import type { CreateReservationDto, Reservation } from "../../types/reservation.ts";
 import {
+  assertCanActAsUser,
   cancelReservation,
   createReservation,
   listActiveReservationsForUser,
@@ -212,7 +214,7 @@ describe("createReservation - double booking", () => {
     if (existing === undefined) {
       throw new Error("Expected the arranged reservation to exist.");
     }
-    await cancelReservation(existing.id);
+    await cancelReservation(existing.id, ADMIN_ACTOR);
     await expect(createReservation(dto())).resolves.toMatchObject({ status: "PENDING" });
   });
 
@@ -241,7 +243,7 @@ describe("listActiveReservationsForUser", () => {
     const cancelled: Reservation = await createReservation(
       dto({ startTime: shiftFromStart(8 * 3_600_000), endTime: shiftFromStart(9 * 3_600_000) }),
     );
-    await cancelReservation(cancelled.id);
+    await cancelReservation(cancelled.id, ADMIN_ACTOR);
 
     const listed: readonly Reservation[] = await listActiveReservationsForUser(USER_ID);
 
@@ -255,33 +257,67 @@ describe("listActiveReservationsForUser", () => {
 describe("cancelReservation", () => {
   it("moves an active reservation to CANCELLED", async () => {
     const created: Reservation = await createReservation(dto());
-    const cancelled: Reservation = await cancelReservation(created.id);
+    const cancelled: Reservation = await cancelReservation(created.id, ADMIN_ACTOR);
     expect(cancelled).toEqual({ ...created, status: "CANCELLED" });
   });
 
   it("returns 404 for a well-formed id that does not exist", async () => {
-    await expectHttpError(cancelReservation(MISSING_ID), 404, "NOT_FOUND");
+    await expectHttpError(cancelReservation(MISSING_ID, ADMIN_ACTOR), 404, "NOT_FOUND");
   });
 
   it.each(["", "abc", "65f00000000000000000010", "{ $ne: null }"])(
     "returns 404 for the malformed id %j",
     async (id: string) => {
-      await expectHttpError(cancelReservation(id), 404, "NOT_FOUND");
+      await expectHttpError(cancelReservation(id, ADMIN_ACTOR), 404, "NOT_FOUND");
     },
   );
 
   it("returns 409 INVALID_STATE_TRANSITION when cancelled twice", async () => {
     const created: Reservation = await createReservation(dto());
-    await cancelReservation(created.id);
-    await expectHttpError(cancelReservation(created.id), 409, "INVALID_STATE_TRANSITION");
+    await cancelReservation(created.id, ADMIN_ACTOR);
+    await expectHttpError(
+      cancelReservation(created.id, ADMIN_ACTOR),
+      409,
+      "INVALID_STATE_TRANSITION",
+    );
   });
 
   it("lets exactly one of two concurrent cancels succeed", async () => {
     const created: Reservation = await createReservation(dto());
     const outcomes = await Promise.allSettled([
-      cancelReservation(created.id),
-      cancelReservation(created.id),
+      cancelReservation(created.id, ADMIN_ACTOR),
+      cancelReservation(created.id, ADMIN_ACTOR),
     ]);
     expect(outcomes.filter((outcome) => outcome.status === "fulfilled")).toHaveLength(1);
+  });
+});
+
+describe("ownership rules", () => {
+  it("lets a student cancel their own reservation", async () => {
+    const created: Reservation = await createReservation(dto());
+    const cancelled: Reservation = await cancelReservation(created.id, {
+      userId: USER_ID,
+      role: "STUDENT",
+    });
+    expect(cancelled.status).toBe("CANCELLED");
+  });
+
+  it("returns 403 when a student cancels someone else's reservation", async () => {
+    const created: Reservation = await createReservation(dto());
+    await expectHttpError(
+      cancelReservation(created.id, { userId: "intruder", role: "STUDENT" }),
+      403,
+      "FORBIDDEN",
+    );
+    const [stillActive] = await listActiveReservationsForUser(USER_ID);
+    expect(stillActive?.status).toBe("PENDING");
+  });
+
+  it("allows an administrator to act for any user", () => {
+    expect(() => assertCanActAsUser(ADMIN_ACTOR, USER_ID)).not.toThrow();
+  });
+
+  it("rejects acting for another user without the administrator role", () => {
+    expect(() => assertCanActAsUser({ userId: "a", role: "STAFF" }, "b")).toThrow(HttpError);
   });
 });

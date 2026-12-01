@@ -6,9 +6,10 @@
  */
 import { Types } from "mongoose";
 
-import { badRequest, conflict, notFound } from "../errors/http-error.ts";
+import { badRequest, conflict, forbidden, notFound } from "../errors/http-error.ts";
 import { ReservationModel, type IReservation } from "../models/reservation.model.ts";
 import { findResourceById } from "./resource.service.ts";
+import type { AuthenticatedUser } from "../types/auth.ts";
 import type { CreateReservationDto, Reservation, ReservationStatus } from "../types/reservation.ts";
 import type { Resource } from "../types/resource.ts";
 
@@ -33,6 +34,16 @@ const toReservation = (document: IReservation): Reservation => {
     endTime: document.endTime.toISOString(),
     status: document.status,
   };
+};
+
+/**
+ * Ownership rule: a caller may act on a user's reservations only when they are
+ * that user or an administrator. Call it before create and list.
+ */
+export const assertCanActAsUser = (actor: AuthenticatedUser, userId: string): void => {
+  if (actor.role !== "ADMIN" && actor.userId !== userId) {
+    throw forbidden("You may only manage your own reservations.");
+  }
 };
 
 export const createReservation = async (input: CreateReservationDto): Promise<Reservation> => {
@@ -88,32 +99,35 @@ export const listActiveReservationsForUser = async (
 
 /**
  * Moves an active reservation to CANCELLED, which frees its time block for
- * future overlap checks. The status condition is part of the update filter, so
- * two concurrent cancels cannot both succeed. A malformed id cannot match any
- * document, so it is treated as not found.
+ * future overlap checks. Only the owner or an administrator may cancel. The
+ * status condition is part of the update filter, so two concurrent cancels
+ * cannot both succeed. A malformed id cannot match any document, so it is
+ * treated as not found.
  */
-export const cancelReservation = async (reservationId: string): Promise<Reservation> => {
+export const cancelReservation = async (
+  reservationId: string,
+  actor: AuthenticatedUser,
+): Promise<Reservation> => {
   if (!OBJECT_ID_PATTERN.test(reservationId)) {
     throw notFound(`Reservation not found: ${reservationId}`);
   }
   const reservationObjectId: Types.ObjectId = new Types.ObjectId(reservationId);
+
+  const existing: IReservation | null = await ReservationModel.findOne({
+    _id: reservationObjectId,
+  }).select("userId");
+  if (existing === null) {
+    throw notFound(`Reservation not found: ${reservationId}`);
+  }
+  assertCanActAsUser(actor, existing.userId);
 
   const updated: IReservation | null = await ReservationModel.findOneAndUpdate(
     { _id: reservationObjectId, status: { $in: ACTIVE_STATUSES } },
     { $set: { status: CANCELLED_STATUS } },
     { returnDocument: "after" },
   );
-  if (updated !== null) {
-    return toReservation(updated);
+  if (updated === null) {
+    throw conflict("Reservation is already cancelled.", "INVALID_STATE_TRANSITION");
   }
-
-  // Nothing was updated: distinguish a missing reservation from one that is
-  // already cancelled.
-  const existing: Pick<IReservation, "_id"> | null = await ReservationModel.exists({
-    _id: reservationObjectId,
-  });
-  if (existing === null) {
-    throw notFound(`Reservation not found: ${reservationId}`);
-  }
-  throw conflict("Reservation is already cancelled.", "INVALID_STATE_TRANSITION");
+  return toReservation(updated);
 };

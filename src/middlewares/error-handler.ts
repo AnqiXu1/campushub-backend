@@ -23,6 +23,28 @@ export const errorHandler = (
     return;
   }
 
+  // body-parser failures (malformed JSON, oversized payload) are client errors.
+  if (error instanceof Error) {
+    const status: unknown = Reflect.get(error, "status");
+    const type: unknown = Reflect.get(error, "type");
+    if (typeof type === "string" && type.startsWith("entity.") && status === 413) {
+      const body: ErrorResponse = {
+        success: false,
+        error: { code: "PAYLOAD_TOO_LARGE", message: "The request body is too large." },
+      };
+      res.status(413).json(body);
+      return;
+    }
+    if (typeof type === "string" && type.startsWith("entity.") && status === 400) {
+      const body: ErrorResponse = {
+        success: false,
+        error: { code: "VALIDATION_ERROR", message: "The request body is not valid JSON." },
+      };
+      res.status(400).json(body);
+      return;
+    }
+  }
+
   console.error("Unhandled error:", error);
 
   const body: ErrorResponse = {

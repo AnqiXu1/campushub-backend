@@ -15,6 +15,7 @@ export interface AppConfig {
   readonly nodeEnv: string;
   readonly port: number;
   readonly database: DatabaseSource;
+  readonly jwtSecret: string;
 }
 
 const readRequired = (key: string): string => {
@@ -53,6 +54,18 @@ const readBoolean = (key: string, fallback: boolean): boolean => {
   return value === "true";
 };
 
+/** HS256 needs a secret with at least 256 bits of entropy to resist brute force. */
+const MIN_JWT_SECRET_LENGTH: number = 32;
+
+/** Reads and validates the token-signing secret; fails fast when it is weak or absent. */
+export const loadJwtSecret = (): string => {
+  const secret: string = readRequired("JWT_SECRET");
+  if (secret.length < MIN_JWT_SECRET_LENGTH) {
+    throw new Error(`Invalid JWT_SECRET: expected at least ${MIN_JWT_SECRET_LENGTH} characters.`);
+  }
+  return secret;
+};
+
 export const loadConfig = (): AppConfig => {
   const nodeEnv: string = readOptional("NODE_ENV", "development");
   const useInMemoryDb: boolean = readBoolean("USE_IN_MEMORY_DB", false);
@@ -66,5 +79,6 @@ export const loadConfig = (): AppConfig => {
     database: useInMemoryDb
       ? { kind: "memory" }
       : { kind: "uri", mongoUri: readRequired("MONGO_URI") },
+    jwtSecret: loadJwtSecret(),
   };
 };
