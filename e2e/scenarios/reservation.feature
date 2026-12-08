@@ -1,6 +1,7 @@
 Feature: Campus Resource Reservation Engine
   Students browse campus resources and reserve them for a time window.
   A resource cannot be reserved twice for overlapping time windows.
+  Reservation endpoints require a bearer token; the student's browser holds a valid one.
 
   Scenario: Student successfully reserves an available study room
     Given a student is on the CampusHub home page

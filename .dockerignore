@@ -1,0 +1,21 @@
+# Keep the build context small and keep secrets out of image layers.
+.git
+.github
+.claude
+.env
+.env.*
+!.env.example
+node_modules
+client
+dist
+coverage
+test-results
+playwright-report
+blob-report
+e2e
+docs
+*.log
+.DS_Store
+Dockerfile
+docker-compose.yml
+.dockerignore

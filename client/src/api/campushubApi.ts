@@ -10,6 +10,7 @@ import type {
   Resource,
   SuccessResponse,
 } from "../types/api.ts";
+import { getAccessToken } from "../utils/auth-token.ts";
 
 const API_BASE_URL: string = "/api/v1";
 const NETWORK_ERROR_CODE: string = "NETWORK_ERROR";
@@ -67,9 +68,19 @@ const request = async <TData>(
   init: RequestInit,
   options: RequestOptions,
 ): Promise<TData> => {
+  const headers: Headers = new Headers(init.headers);
+  const token: string | null = getAccessToken();
+  if (token !== null) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, { ...init, signal: options.signal ?? null });
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      headers,
+      signal: options.signal ?? null,
+    });
   } catch (error: unknown) {
     if (error instanceof DOMException && error.name === "AbortError") {
       throw error;

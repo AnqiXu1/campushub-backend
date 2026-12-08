@@ -25,6 +25,9 @@ Scripts:
 | `npm run build` | `rm -rf dist && tsc` — clean rebuild into `dist/` |
 | `npm start` | `node dist/index.js` — runs the compiled output |
 | `npm run typecheck` | `tsc --noEmit` |
+| `npm test` / `npm run test:coverage` | Jest unit and route suites (in-memory MongoDB) |
+| `npm run test:e2e` | Playwright; boots the API in memory mode and the Vite dev server |
+| `docker compose up --build` | API + MongoDB from `Dockerfile` and `docker-compose.yml`; secrets come from the environment, never from the image |
 
 ---
 
@@ -72,6 +75,15 @@ The whitelist also covers the frontend in `client/` (see §7). Approved addition
 | Type declarations | `@types/react`, `@types/react-dom` |
 
 The frontend API layer uses the native `fetch` API and styling uses CSS Modules; `axios`, Tailwind, and any other package remain unauthorized.
+
+Approved in later labs (recorded here so the file matches `package.json`):
+
+| Scope | Package | Purpose |
+| --- | --- | --- |
+| Backend runtime | `jsonwebtoken`, `@types/jsonwebtoken` | Verify HS256 bearer tokens (Lab 10). The algorithm MUST stay pinned. |
+| Backend dev only | `jest`, `@types/jest`, `supertest`, `@types/supertest`, `mongodb-memory-server` | Unit and route tests against an in-memory MongoDB (Lab 7). `mongodb-memory-server` MUST only be imported lazily, never from the production path. |
+| Backend dev only | `@playwright/test` | End-to-end tests (Lab 9) |
+| Backend dev only | `eslint-plugin-security` | Static security scan (Lab 10) |
 
 ### 2.2 Rules
 
@@ -154,10 +166,13 @@ These exist already and **MUST** be reused rather than reinvented:
 | `src/middlewares/not-found.ts` | the unmatched-route handler |
 | `src/controllers/request-parsers.ts` | `parseRequiredString` / `parseOptionalStringParam` / `parseOptionalBooleanParam` / `parseIsoDateTime` — the only request-input parsers; add new ones here, never per controller |
 | `src/controllers/send-success.ts` | `sendSuccess(res, status, data)` — the only way a controller writes a success response |
+| `src/middlewares/auth.ts` | `authenticate` (verifies the bearer token) and `getAuthenticatedUser(res)` — the only way to learn who the caller is. Ownership decisions stay in services |
+| `src/middlewares/sanitize.ts` | `sanitizeRequest` — strips `$`-prefixed, dotted and prototype-pollution keys from body and query |
+| `src/config/memory-database.ts` | Lazy in-memory MongoDB for development and e2e only; rejected when `NODE_ENV=production` |
 | `src/routes/index.ts` | `apiRouter` — every new resource router is mounted here |
 | `src/app.ts` | `createApp()` — builds the app without opening a port |
 
-Middleware order in `createApp()` is fixed: body parsers → routers → `notFoundHandler` → `errorHandler`. New routers are mounted before `notFoundHandler`.
+Middleware order in `createApp()` is fixed: body parsers → `sanitizeRequest` → routers → `notFoundHandler` → `errorHandler`. New routers are mounted before `notFoundHandler`.
 
 ### 3.4 General structural rules
 
@@ -296,6 +311,7 @@ The React client lives in `client/` as an independent package (`client/package.j
 
 - All HTTP access goes through `client/src/api/campushubApi.ts`, which uses the native `fetch` API and the relative base path `/api/v1`. Components **MUST NOT** build URLs themselves.
 - Contract types (entities, DTOs, response envelopes) are defined once in `src/types/` and re-exported by `client/src/types/api.ts`. **MUST NOT** redeclare them in the client; add a new contract type to `src/types/` first. UI-only types live in `client/src/types/ui.ts`.
+- The API requires a bearer token on reservation routes and issues none. The client reads the token from `localStorage` through `client/src/utils/auth-token.ts` and attaches it only inside `campushubApi.ts`; components never touch headers. **MUST NOT** hard-code a token or secret in `client/`, and **MUST NOT** put one in a `VITE_*` variable (it would ship in the bundle).
 - The dev server proxies `/api` to the backend (`client/vite.config.ts`), so the browser stays on one origin. **MUST NOT** add CORS middleware to the backend to work around this.
 
 ### 7.4 Styling

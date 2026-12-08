@@ -16,6 +16,8 @@ export interface AppConfig {
   readonly port: number;
   readonly database: DatabaseSource;
   readonly jwtSecret: string;
+  /** Insert any missing starter resource after connecting to a real MongoDB. */
+  readonly seedResourcesOnStart: boolean;
 }
 
 const readRequired = (key: string): string => {
@@ -80,5 +82,6 @@ export const loadConfig = (): AppConfig => {
       ? { kind: "memory" }
       : { kind: "uri", mongoUri: readRequired("MONGO_URI") },
     jwtSecret: loadJwtSecret(),
+    seedResourcesOnStart: readBoolean("SEED_RESOURCES_ON_START", false),
   };
 };

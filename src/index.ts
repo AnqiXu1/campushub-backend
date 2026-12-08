@@ -4,7 +4,8 @@
  * The listener does not wait for the database, so the API stays reachable
  * (and /api/v1/health reports the real connection state) while MongoDB is down.
  * With USE_IN_MEMORY_DB=true an in-memory MongoDB is started instead of using
- * MONGO_URI, and the starter resource catalogue is seeded into it.
+ * MONGO_URI, and the starter resource catalogue is seeded into it. With a real
+ * MongoDB the catalogue is seeded only when SEED_RESOURCES_ON_START=true.
  */
 import type { Server } from "node:http";
 
@@ -116,6 +117,10 @@ const startServer = async (): Promise<void> => {
     return;
   }
   await connectDatabaseWithRetry(config.database.mongoUri);
+  if (config.seedResourcesOnStart && !isShuttingDown) {
+    await seedResources();
+    console.log("Ensured the starter resource catalogue exists.");
+  }
 };
 
 try {

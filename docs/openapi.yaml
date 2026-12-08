@@ -123,6 +123,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
         "409":
           description: >
             The booking cannot be made: either the resource already holds a
@@ -284,6 +286,18 @@ components:
             error:
               code: VALIDATION_ERROR
               message: type must be a non-empty string when provided.
+
+    PayloadTooLarge:
+      description: The request body exceeds the size limit.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            success: false
+            error:
+              code: PAYLOAD_TOO_LARGE
+              message: The request body is too large.
 
     NotFound:
       description: The referenced entity does not exist.

@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
+import { E2E_JWT_SECRET } from "./e2e/auth.ts";
+
 const FRONTEND_URL: string = "http://localhost:5173";
 const BACKEND_HEALTH_URL: string = "http://localhost:3000/api/v1/health";
 /** WebKit is opt-in (E2E_WEBKIT=true) because its macOS builds are not usable on every host. */
@@ -34,7 +36,12 @@ export default defineConfig({
     {
       command: "npm run dev:memory",
       url: BACKEND_HEALTH_URL,
-      env: { USE_IN_MEMORY_DB: "true", NODE_ENV: "development", PORT: "3000" },
+      env: {
+        USE_IN_MEMORY_DB: "true",
+        NODE_ENV: "development",
+        PORT: "3000",
+        JWT_SECRET: E2E_JWT_SECRET,
+      },
       reuseExistingServer: !IS_CI,
       timeout: 120_000,
     },

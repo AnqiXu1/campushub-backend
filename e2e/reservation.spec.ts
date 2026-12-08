@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 
 import type { ErrorResponse, SuccessResponse } from "../src/types/api.ts";
+import { adminHeaders, seedTokenScript } from "./auth.ts";
 import type { Reservation } from "../src/types/reservation.ts";
 import type { Resource } from "../src/types/resource.ts";
 
@@ -61,6 +62,7 @@ const reserveViaApi = async (
 ): Promise<void> => {
   const day: Date = tomorrow();
   const response = await request.post("/api/v1/reservations", {
+    headers: adminHeaders(),
     data: {
       resourceId: await findResourceId(request, resourceName),
       userId,
@@ -74,17 +76,23 @@ const reserveViaApi = async (
 /** Cancels every active reservation so each scenario starts from a clean slate. */
 const cancelAllReservations = async (request: APIRequestContext): Promise<void> => {
   for (const userId of STUDENT_IDS) {
-    const listResponse = await request.get(`/api/v1/reservations/user/${userId}`);
+    const listResponse = await request.get(`/api/v1/reservations/user/${userId}`, {
+      headers: adminHeaders(),
+    });
     const body = (await listResponse.json()) as SuccessResponse<readonly Reservation[]>;
     for (const reservation of body.data) {
-      const cancelResponse = await request.patch(`/api/v1/reservations/${reservation.id}/cancel`);
+      const cancelResponse = await request.patch(`/api/v1/reservations/${reservation.id}/cancel`, {
+        headers: adminHeaders(),
+      });
       expect(cancelResponse.ok()).toBe(true);
     }
   }
 };
 
 test.describe("Feature: Campus Resource Reservation Engine", () => {
-  test.beforeEach(async ({ request }) => {
+  test.beforeEach(async ({ page, request }) => {
+    // The client acts as the current student and sends this token on every call.
+    await page.addInitScript({ content: seedTokenScript(CURRENT_STUDENT_ID) });
     await cancelAllReservations(request);
   });
 
@@ -142,7 +150,9 @@ test.describe("Feature: Campus Resource Reservation Engine", () => {
     await expect(page.getByRole("status")).toHaveCount(0);
     const myBookings: Locator = page.getByRole("region", { name: "My bookings" });
     await expect(myBookings.getByText("You have no active reservations.")).toBeVisible();
-    const response = await request.get(`/api/v1/reservations/user/${CURRENT_STUDENT_ID}`);
+    const response = await request.get(`/api/v1/reservations/user/${CURRENT_STUDENT_ID}`, {
+      headers: adminHeaders(),
+    });
     const body = (await response.json()) as SuccessResponse<readonly Reservation[]> | ErrorResponse;
     expect(body.success).toBe(true);
     if (body.success) {
