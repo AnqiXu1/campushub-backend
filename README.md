@@ -12,11 +12,11 @@ CampusHub is a campus resource reservation system. Students browse bookable reso
 | Item | URL |
 | --- | --- |
 | Frontend app | _TODO: add the deployed frontend URL, or remove this row if the API is the only deployed service_ |
-| Backend API | `https://<your-backend-host>` |
-| API health check | `https://<your-backend-host>/api/v1/health` |
+| Backend API | https://campushub-backend-uqrq.onrender.com |
+| API health check | https://campushub-backend-uqrq.onrender.com/api/v1/health |
 | Screencast (5 min) | _TODO: add the public video link after recording_ |
 
-Replace `<your-backend-host>` with the deployed host. A healthy API answers `200` with `{ "success": true, "data": { "status": "ok", "database": "connected", ... } }`. If `database` stays `connecting`, check `MONGO_URI` and the database's network access list. Free hosting tiers sleep when idle, so the first request after a pause can take about a minute.
+A healthy API answers `200` with `{ "success": true, "data": { "status": "ok", "database": "connected", ... } }`. If `database` stays `connecting`, check `MONGO_URI` and the database's network access list. Free hosting tiers sleep when idle, so the first request after a pause can take about a minute.
 
 ## Architecture
 
@@ -156,11 +156,11 @@ curl http://localhost:3000/api/v1/health
 
 | Setting | Value |
 | --- | --- |
-| Build Command | `npm install --include=dev && npm run build` |
+| Build Command | `npm install && npm run build` |
 | Start Command | `npm start` |
 | Health Check Path | `/api/v1/health` |
 
-Render sets `NODE_ENV=production`, and npm then skips `devDependencies`. The build needs `typescript` and `@types/node`, and without them `tsc` fails with `TS2688: Cannot find type definition file for 'node'`. `--include=dev` installs them for the build; the start command only needs the compiled `dist/`.
+Render sets `NODE_ENV=production`, and npm then skips `devDependencies`. `typescript` and the `@types/*` packages that `tsc` needs (`@types/node`, `@types/express`, `@types/jsonwebtoken`) are therefore listed under `dependencies`; otherwise the build fails with `TS2688: Cannot find type definition file for 'node'`.
 
 Environment variables to set in the Render dashboard (never in the repository):
 
@@ -178,16 +178,16 @@ Do not set `PORT`; Render injects it.
 The client calls the relative path `/api/v1`, and the API deliberately has no CORS middleware. A deployed frontend therefore has to forward `/api` to the backend instead of calling it cross-origin. Build with `cd client && npm install && npm run build` and publish `client/dist`, plus one rewrite rule. On Vercel, for example, a `client/vercel.json`:
 
 ```json
-{ "rewrites": [{ "source": "/api/:path*", "destination": "https://<your-backend-host>/api/:path*" }] }
+{ "rewrites": [{ "source": "/api/:path*", "destination": "https://campushub-backend-uqrq.onrender.com/api/:path*" }] }
 ```
 
 ### Verify a deployment
 
 ```bash
-curl https://<your-backend-host>/api/v1/health                                    # 200, database "connected"
-curl https://<your-backend-host>/api/v1/resources                                 # 5 starter resources
-curl -i https://<your-backend-host>/api/v1/reservations/user/user-456             # 401 without a token
-curl -H "Authorization: Bearer <token>" https://<your-backend-host>/api/v1/reservations/user/user-456   # 200
+curl https://campushub-backend-uqrq.onrender.com/api/v1/health                                    # 200, database "connected"
+curl https://campushub-backend-uqrq.onrender.com/api/v1/resources                                 # 5 starter resources
+curl -i https://campushub-backend-uqrq.onrender.com/api/v1/reservations/user/user-456             # 401 without a token
+curl -H "Authorization: Bearer <token>" https://campushub-backend-uqrq.onrender.com/api/v1/reservations/user/user-456   # 200
 ```
 
 Mint `<token>` as described in [Access tokens](#access-tokens-reservations-require-one), using the same `JWT_SECRET` as the deployment.
@@ -222,7 +222,7 @@ Coverage is measured over `src/services` and `src/controllers` (the configured `
 2. **Booking race.** Overlap detection is check-then-insert, so concurrent requests can double-book. A unique partial index or transaction is the planned fix.
 3. **CI scope.** The GitHub Actions pipeline runs lint and Jest only (not Playwright, not the client build).
 4. **Docker not executed on the audit machine.** See the verification note in the Docker section.
-5. **Deployment.** The production URLs and screencast link above are still placeholders.
+5. **Deployment.** The screencast link above is still a placeholder.
 
 ## Project Documentation
 
