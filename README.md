@@ -13,7 +13,7 @@ CampusHub is a campus resource reservation system. Students browse bookable reso
 | --- | --- |
 | Backend API (Render) | https://campushub-backend-uqrq.onrender.com |
 | API health check | https://campushub-backend-uqrq.onrender.com/api/v1/health |
-| Screencast (5 min) | _TODO: add the public video link after recording_ |
+| Screencast (5 min) | https://youtu.be/fx78J2G0XLI |
 
 The deployment is verified: the health check returns `200` with `database: "connected"`, and the protected reservation routes return `401` without a token. The frontend is not deployed; run it locally (see Local Setup). A healthy API answers `200` with `{ "success": true, "data": { "status": "ok", "database": "connected", ... } }`. If `database` stays `connecting`, check `MONGO_URI` and the database's network access list. Free hosting tiers sleep when idle, so the first request after a pause can take about a minute.
 
@@ -221,7 +221,7 @@ Coverage is measured over `src/services` and `src/controllers` (the configured `
 2. **Booking race.** Overlap detection is check-then-insert, so concurrent requests can double-book. A unique partial index or transaction is the planned fix.
 3. **CI scope.** The GitHub Actions pipeline runs lint and Jest only (not Playwright, not the client build).
 4. **Docker not executed on the audit machine.** See the verification note in the Docker section.
-5. **Frontend not deployed.** Only the backend API is hosted on Render. The screencast link above is still a placeholder.
+5. **Frontend not deployed.** Only the backend API is hosted on Render.
 
 ## Project Documentation
 
